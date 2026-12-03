@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ExpiryAI – Smart Expiry Monitoring</title><link rel="stylesheet" href="css/style.css"></head>
+<body>
+<aside><h1>⏳ ExpiryAI</h1>
+<nav>
+<a data-t="dash" class="on">📊 Dashboard</a>
+<a data-t="prod">📦 Add Stock</a>
+<a data-t="batch">🏷️ Batches</a>
+<a data-t="fc">📈 Demand Forecast</a>
+<a data-t="ai">🤖 Risk &amp; Discounts</a>
+<a data-t="fin">💰 Financial Loss</a>
+<a data-t="fefo">📋 FEFO</a>
+<a data-t="rep">📑 Reports</a>
+<a data-t="note">🔔 Notifications</a></nav></aside>
+<main>
+
+<section id="dash" class="tab on"><h2>Dashboard</h2>
+<div class="cards">
+<div class="card"><small>Batches</small><b id="cTotal">0</b></div>
+<div class="card warn"><small>Near Expiry (≤7d)</small><b id="cNear">0</b></div>
+<div class="card bad"><small>Expired batches</small><b id="cExp">0</b></div>
+<div class="card bad"><small>Realized loss (₹)</small><b id="cLoss">0</b></div>
+<div class="card warn"><small>Expected loss (₹)</small><b id="cExpLoss">0</b></div>
+<div class="card good"><small>Recoverable by discount (₹)</small><b id="cRec">0</b></div></div>
+<div class="grid">
+<div class="box"><h3>🔮 Top expiry risks</h3><div id="topRisk"></div></div>
+<div class="box"><h3>⚠️ Near Expiry</h3><div id="nearT"></div></div>
+<div class="box"><h3>❌ Expired</h3><div id="expT"></div></div></div></section>
+
+<section id="prod" class="tab"><h2>Add Stock (new batch)</h2>
+<div class="box"><h3>Upload CSV</h3><input type="file" id="csv" accept=".csv"> <a href="sample.csv" download>⬇ Sample CSV</a> <button class="alt" id="demo">✨ Load demo data</button>
+<p class="muted">Columns: name,barcode,branch,batch,quantity,price,cost,expiry_date(YYYY-MM-DD),avg_daily_sales. <b>batch</b> and <b>cost</b> are optional (older files still work). Re-uploading the same batch updates it instead of duplicating.</p></div>
+<div class="box"><h3>Manual / Barcode Scan</h3>
+<form id="f"><input name="name" placeholder="Product name" required><input name="barcode" id="bc" placeholder="Barcode"><input name="branch" placeholder="Branch" required>
+<input name="batch" placeholder="Batch no. (auto if blank)"><input name="quantity" type="number" min="0" placeholder="Qty" required><input name="price" type="number" step="0.01" min="0" placeholder="Selling price ₹" required>
+<input name="cost" type="number" step="0.01" min="0" placeholder="Cost price ₹ (optional)"><label class="muted">Expiry <input name="expiry" type="date" required></label><input name="sales" type="number" step="0.1" min="0" placeholder="Avg daily sales" value="1"><button>Add batch</button></form>
+<button class="alt" id="scan">📷 Scan Barcode</button><video id="vid" hidden playsinline></video></div>
+<div class="box"><button class="alt" id="clearAll">🗑 Clear all data</button></div></section>
+
+<section id="batch" class="tab"><h2>Batch-wise Expiry Tracking</h2>
+<div class="box"><h3>Record a sale <span class="muted">(deducts stock First-Expiry-First-Out and feeds the forecast)</span></h3>
+<form id="sf"><select id="sSku" required></select><input id="sQty" type="number" min="1" placeholder="Qty sold" required><input id="sDate" type="date" required><button>Record sale</button></form><p class="muted" id="sMsg"></p></div>
+<div class="box"><input id="q" placeholder="Search product / barcode / batch..."><div id="allT"></div></div></section>
+
+<section id="fc" class="tab"><h2>Demand Forecasting</h2>
+<div class="box"><h3>Sales history</h3><input type="file" id="hist" accept=".csv"> <a href="sample_sales.csv" download>⬇ Sample sales CSV</a>
+<p class="muted">Columns: barcode,branch,date,qty (one row per product per day). Import only adds history – use "Record a sale" on the Batches tab to also deduct stock. With 7+ days of history the forecast uses weekday seasonality + EWMA level + damped trend; otherwise it uses avg daily sales.</p></div>
+<div class="box"><h3>Forecast</h3><select id="fSel"></select><div class="cards" id="fCards"></div><div id="fChart"></div><div id="fTbl"></div></div>
+<div class="box"><h3>📦 Stock planning (next 14 days)</h3><div id="planT"></div></div></section>
+
+<section id="ai" class="tab"><h2>Expiry Risk &amp; Dynamic Discounts</h2>
+<div class="box"><label class="muted">Price elasticity (how strongly discounts lift sales) <input id="elas" type="number" step="0.1" min="0.5" max="4" style="width:80px"></label>
+<p class="muted">Each batch is scored by simulating FEFO sell-down against the forecast (probabilistic, not a fixed rule). Discounts are picked by maximising expected revenue; they refresh automatically whenever stock, sales or dates change.</p></div>
+<div class="box"><h3>🔮 Expiry risk prediction (per batch)</h3><div id="riskT"></div></div>
+<div class="box"><h3>💸 Dynamic discount recommendations</h3><div id="discT"></div></div></section>
+
+<section id="fin" class="tab"><h2>Financial Loss Analysis</h2>
+<div class="cards" id="finCards"></div>
+<div class="grid"><div class="box"><h3>Expected loss by expiry week (₹ at cost)</h3><div id="finChart"></div></div>
+<div class="box"><h3>Branch-wise exposure</h3><div id="finBranch"></div></div></div>
+<div class="box"><h3>Biggest loss drivers</h3><div id="finTop"></div></div>
+<div class="box"><h3>Write-off ledger</h3><div id="finLedger"></div></div>
+<div class="box"><button id="dlFin">⬇ Download loss analysis CSV</button></div></section>
+
+<section id="fefo" class="tab"><h2>FEFO – First Expiry First Out</h2><div class="box"><p class="muted">Keep these at the FRONT of the shelf (earliest expiry first).</p><div id="fefoT"></div></div></section>
+
+<section id="rep" class="tab"><h2>Reports</h2><div class="box"><h3>Branch-wise Expiry &amp; Loss</h3><div id="repT"></div><button id="dl">⬇ Branch report CSV</button> <button class="alt" id="dlB">⬇ Batch-wise report CSV</button></div></section>
+
+<section id="note" class="tab"><h2>Notifications</h2>
+<div class="box"><h3>Manager Contacts</h3><input id="mail" placeholder="Manager email"><input id="wa" placeholder="WhatsApp no. (with country code, e.g. 919876543210)"><button id="save">Save</button> <button class="alt" id="perm">Enable Browser Alerts</button></div>
+<div class="box"><h3>Alerts (7 / 3 / 2 / 1 days, and high-risk batches)</h3><div id="noteT"></div></div></section>
+</main><script src="js/app.js"></script></body></html>
